@@ -83,21 +83,35 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
     };
   }
 
-  async parseChapter(chapterPath: string): Promise<string> {
+async parseChapter(chapterPath: string): Promise<string> {
     const body = await fetchApi(this.site + chapterPath).then(r => r.text());
     const $ = parseHTML(body);
 
-    // Pull the real chapter title from the heading above .prose
     const rawTitle = $('article h1, article h2').first().text().replace(/\s+/g, ' ').trim();
     const cleanTitle = rawTitle
       .replace(/^(Shadow Slave\s+)?Chapter\s+\d+\s*-\s*(Chapter\s+\d+\s*-\s*)?/i, '')
       .trim();
 
+    const formattedTitle = cleanTitle
+      ? /^chapter\b/i.test(cleanTitle)
+        ? cleanTitle
+        : `Chapter ${cleanTitle}`
+      : '';
+
     const content = $('article .prose').first();
     content.find('script, style, nav, button').remove();
 
-    const headingHtml = cleanTitle ? `<h2>${escapeHtml(cleanTitle)}</h2>\n` : '';
+    // Strip the site watermark paragraph at the bottom of the chapter
+    content.children().each((_, el) => {
+      const text = $(el).text().trim();
+      if (/shadowslave\.space|read this chapter online/i.test(text)) {
+        $(el).remove();
+      }
+    });
+
+    const headingHtml = formattedTitle ? `<h2>${escapeHtml(formattedTitle)}</h2>\n` : '';
     return headingHtml + (content.html() || '');
+  }
   }
 }
 

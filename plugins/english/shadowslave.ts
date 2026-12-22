@@ -3,10 +3,13 @@ import { fetchApi } from '@libs/fetch';
 import { Plugin } from '@typings/plugin';
 import { NovelStatus } from '@libs/novelStatus';
 
+const escapeHtml = (str: string) =>
+  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 class ShadowSlaveSpace implements Plugin.PluginBase {
   id = 'shadowslavespace';
   name = 'Shadow Slave Space';
-  version = '1.0.0';
+  version = '1.0.1';
   icon = 'src/en/shadowslavespace/icon.png';
   site = 'https://shadowslave.space/';
 
@@ -32,19 +35,43 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
     const $ = parseHTML(body);
 
     const chapters: Plugin.ChapterItem[] = [];
+    const seen = new Set<string>();
 
-    $('a[href*="/chapters/"]').each((i, el) => {
-      const name = $(el).text().trim();
+    $('a[href*="/chapters/"]').each((_, el) => {
       const href = $(el).attr('href');
-      if (!name || !href) return;
+      if (!href) return;
 
-      const path = href.replace(this.site, '').replace(/^\/+/, '');
+      // Normalize and keep only real numeric chapter links (drops /chapters/ nav links)
+      const cleanedPath = href
+        .replace(/^https?:\/\/shadowslave\.space/i, '')
+        .replace(/[?#].*$/, '')
+        .replace(/^\/+|\/+$/g, '');
+
+      const numMatch = cleanedPath.match(/^chapters\/(\d+(?:\.\d+)?)$/);
+      if (!numMatch) return;
+
+      const chapterNumber = parseFloat(numMatch[1]);
+      const normalizedPath = `${cleanedPath}/`;
+      if (seen.has(normalizedPath)) return;
+      seen.add(normalizedPath);
+
+      // Deduplicate repeated text ("Shadow Slave Chapter 251Shadow Slave Chapter 251")
+      let name = $(el).text().replace(/\s+/g, ' ').trim();
+      const dupMatch = name.match(/^(.+?)\s*\1$/);
+      if (dupMatch) {
+        name = dupMatch[1].trim();
+      }
+      name = name.replace(/^Shadow Slave\s+/i, '').trim() || `Chapter ${chapterNumber}`;
+
       chapters.push({
         name,
-        path,
-        chapterNumber: i + 1,
+        path: normalizedPath,
+        chapterNumber,
       });
     });
+
+    // Sort ascending (Chapter 1 -> latest) so "Next" advances forward
+    chapters.sort((a, b) => (a.chapterNumber ?? 0) - (b.chapterNumber ?? 0));
 
     return {
       path: novelPath,
@@ -60,12 +87,18 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
     const body = await fetchApi(this.site + chapterPath).then(r => r.text());
     const $ = parseHTML(body);
 
+    // Pull the real chapter title from the heading above .prose
+    const rawTitle = $('article h1, article h2').first().text().replace(/\s+/g, ' ').trim();
+    const cleanTitle = rawTitle
+      .replace(/^(Shadow Slave\s+)?Chapter\s+\d+\s*-\s*(Chapter\s+\d+\s*-\s*)?/i, '')
+      .trim();
+
     const content = $('article .prose').first();
     content.find('script, style, nav, button').remove();
 
-    return content.html() || '';
+    const headingHtml = cleanTitle ? `<h2>${escapeHtml(cleanTitle)}</h2>\n` : '';
+    return headingHtml + (content.html() || '');
   }
 }
 
 export default new ShadowSlaveSpace();
-

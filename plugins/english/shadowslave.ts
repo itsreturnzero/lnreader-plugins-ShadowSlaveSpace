@@ -14,8 +14,8 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
     return [
       {
         name: 'Shadow Slave',
-        path: 'chapters/', // Update if the chapter list is on the homepage ('')
-        cover: '', // Optional: paste a direct image URL for the cover
+        path: 'chapters/',
+        cover: 'https://manga.xtdz.top/shadow-slave/cover.webp',
       },
     ];
   }
@@ -33,7 +33,6 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
 
     const chapters: Plugin.ChapterItem[] = [];
 
-    // Finds all links pointing to /chapters/...
     $('a[href*="/chapters/"]').each((i, el) => {
       const name = $(el).text().trim();
       const href = $(el).attr('href');
@@ -51,6 +50,7 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
       path: novelPath,
       name: 'Shadow Slave',
       author: 'Guiltythree',
+      cover: 'https://manga.xtdz.top/shadow-slave/cover.webp',
       status: NovelStatus.Ongoing,
       chapters,
     };
@@ -60,9 +60,7 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
     const body = await fetchApi(this.site + chapterPath).then(r => r.text());
     const $ = parseHTML(body);
 
-    // Inspect a chapter page (F12) and replace 'article, main, .chapter-content'
-    // with the exact class/tag holding the chapter paragraphs if needed
-    const content = $('article, main, .chapter-content').first();
+    const content = $('article .prose').first();
     content.find('script, style, nav, button').remove();
 
     return content.html() || '';

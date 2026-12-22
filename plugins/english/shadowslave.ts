@@ -68,3 +68,4 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
 }
 
 export default new ShadowSlaveSpace();
+

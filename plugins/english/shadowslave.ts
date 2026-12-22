@@ -9,7 +9,7 @@ const escapeHtml = (str: string) =>
 class ShadowSlaveSpace implements Plugin.PluginBase {
   id = 'shadowslavespace';
   name = 'Shadow Slave Space';
-  version = '1.0.1';
+  version = '1.0.3';
   icon = 'src/en/shadowslavespace/icon.png';
   site = 'https://shadowslave.space/';
 
@@ -41,7 +41,6 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
       const href = $(el).attr('href');
       if (!href) return;
 
-      // Normalize and keep only real numeric chapter links (drops /chapters/ nav links)
       const cleanedPath = href
         .replace(/^https?:\/\/shadowslave\.space/i, '')
         .replace(/[?#].*$/, '')
@@ -55,7 +54,6 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
       if (seen.has(normalizedPath)) return;
       seen.add(normalizedPath);
 
-      // Deduplicate repeated text ("Shadow Slave Chapter 251Shadow Slave Chapter 251")
       let name = $(el).text().replace(/\s+/g, ' ').trim();
       const dupMatch = name.match(/^(.+?)\s*\1$/);
       if (dupMatch) {
@@ -70,7 +68,6 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
       });
     });
 
-    // Sort ascending (Chapter 1 -> latest) so "Next" advances forward
     chapters.sort((a, b) => (a.chapterNumber ?? 0) - (b.chapterNumber ?? 0));
 
     return {
@@ -78,12 +75,14 @@ class ShadowSlaveSpace implements Plugin.PluginBase {
       name: 'Shadow Slave',
       author: 'Guiltythree',
       cover: 'https://manga.xtdz.top/shadow-slave/cover.webp',
+      summary:
+        "Growing up in poverty, Sunny never expected anything good from life. However, even he did not anticipate being chosen by the Nightmare Spell and becoming one of the Awakened - an elite group of people gifted with supernatural powers. Transported into a ruined magical world, he found himself facing against terrible monsters - and other Awakened - in a deadly battle of survival. What's worse, the divine power he received happened to possess a small, but potentially fatal side effect...",
       status: NovelStatus.Ongoing,
       chapters,
     };
   }
 
-async parseChapter(chapterPath: string): Promise<string> {
+  async parseChapter(chapterPath: string): Promise<string> {
     const body = await fetchApi(this.site + chapterPath).then(r => r.text());
     const $ = parseHTML(body);
 
@@ -101,7 +100,6 @@ async parseChapter(chapterPath: string): Promise<string> {
     const content = $('article .prose').first();
     content.find('script, style, nav, button').remove();
 
-    // Strip the site watermark paragraph at the bottom of the chapter
     content.children().each((_, el) => {
       const text = $(el).text().trim();
       if (/shadowslave\.space|read this chapter online/i.test(text)) {
@@ -111,7 +109,6 @@ async parseChapter(chapterPath: string): Promise<string> {
 
     const headingHtml = formattedTitle ? `<h2>${escapeHtml(formattedTitle)}</h2>\n` : '';
     return headingHtml + (content.html() || '');
-  }
   }
 }
 
